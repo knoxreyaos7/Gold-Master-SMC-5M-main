@@ -820,21 +820,21 @@ input[type=range]::-webkit-slider-thumb{
           <div class="field-row" style="margin-bottom:6px">
             <div style="flex:1">
               <label style="font-size:8px">Phase 1 — BE Lock (% to TP)</label>
-              <input class="finput" type="number" id="cfgTrailPhase1" placeholder="50" min="10" max="90" step="5" style="padding:6px 8px"/>
+              <input class="finput" type="number" id="cfgTrailPhase1" placeholder="60" min="10" max="90" step="5" style="padding:6px 8px"/>
             </div>
             <div style="flex:1">
               <label style="font-size:8px">Phase 2 — 40% Trail (% to TP)</label>
-              <input class="finput" type="number" id="cfgTrailPhase2" placeholder="75" min="10" max="95" step="5" style="padding:6px 8px"/>
+              <input class="finput" type="number" id="cfgTrailPhase2" placeholder="80" min="10" max="95" step="5" style="padding:6px 8px"/>
             </div>
           </div>
           <div class="field-row" style="margin-bottom:6px">
             <div style="flex:1">
               <label style="font-size:8px">Phase 3 — 60% Runner (% to TP)</label>
-              <input class="finput" type="number" id="cfgTrailPhase3" placeholder="90" min="10" max="99" step="5" style="padding:6px 8px"/>
+              <input class="finput" type="number" id="cfgTrailPhase3" placeholder="93" min="10" max="99" step="5" style="padding:6px 8px"/>
             </div>
             <div style="flex:1">
               <label style="font-size:8px">Min Trail Distance (pts)</label>
-              <input class="finput" type="number" id="cfgTrailDist" placeholder="3.0" min="0.5" max="20" step="0.5" style="padding:6px 8px"/>
+              <input class="finput" type="number" id="cfgTrailDist" placeholder="5.0" min="0.5" max="20" step="0.5" style="padding:6px 8px"/>
             </div>
           </div>
           <div style="display:flex;height:4px;border-radius:2px;overflow:hidden;margin-top:4px;background:var(--bg)">
@@ -846,7 +846,7 @@ input[type=range]::-webkit-slider-thumb{
             <span>BE Lock</span><span>40% Trail</span><span>60% Runner</span>
           </div>
         </div>
-        <div class="field-hint">Phase 1: SL locks to entry+1pt at % to TP. Phase 2: SL trails at 40% of move. Phase 3: SL trails at 60% of move (runner mode). All phases active simultaneously.</div>
+        <div class="field-hint">Phase 1: BE lock activates at % to TP — SL moves to entry + 15% of total move (min 5pts). Requires 2 sustained ticks to activate (prevents false locks on spikes). Phase 2: SL trails at 40% of move. Phase 3: SL trails at 60% of move (runner mode). All phases active simultaneously.</div>
       </div>
       <div class="field">
         <div style="background:var(--bg3);border:1px solid var(--border2);border-radius:4px;padding:9px 12px;font-size:9px;color:var(--text2);line-height:1.8">
@@ -1105,10 +1105,10 @@ const CFG = {
   MAX_SL_PTS   : 6.0,        // Hard cap on SL distance
   // ── Three-Phase Trailing Stop ──
   TRAIL_ENABLED: true,
-  TRAIL_PHASE_1: 50,          // % to TP for BE lock
-  TRAIL_PHASE_2: 75,          // % to TP for 40% trail
-  TRAIL_PHASE_3: 90,          // % to TP for 60% runner trail
-  TRAIL_DIST   : 3.0,        // Legacy fallback (min trail pts)
+  TRAIL_PHASE_1: 60,          // % to TP for BE lock — raised from 50% to avoid premature BE on volatility
+  TRAIL_PHASE_2: 80,          // % to TP for 40% trail
+  TRAIL_PHASE_3: 93,          // % to TP for 60% runner trail
+  TRAIL_DIST   : 5.0,        // Min trail distance — raised from 3.0 for XAUUSD volatility
   // ── Blow-Proof Safety Layer Settings (user-configurable) ──
   SAFETY_HARD_FLOOR_PCT   : 10,   // % of start balance = hard floor
   SAFETY_MAX_RISK_CAP_PCT : 5,    // % hard cap on risk per trade
@@ -2255,13 +2255,13 @@ const strategy = {
   evalBuy(price) {
     // ══════════════════════════════════════════════════════════════════
     //  ELITE ICT/SMC EXECUTION ENGINE — BUY SETUP
-    //  Gate chain (ALL must pass — no score bypass):
+    //  Gate chain (G1-G5 must pass, G6 is optional quality boost):
     //    G1: Liquidity Sweep  (prior swing low swept + reclaimed)
     //    G2: Displacement     (≥65% body bullish candle)
     //    G3: MSS/BMS          (market structure shift to upside)
     //    G4: OB or FVG exists (institutional origin left behind)
     //    G5: Return 20–50%    (price pulled back into OB/FVG mean threshold)
-    //    G6: Confirmation     (≥55% body bullish candle at zone)
+    //    G6: Confirmation     (≥55% body bullish candle at zone) — OPTIONAL, +1★
     //  Context gates (session + M5/M1 HTF bias) determine quality only.
     // ══════════════════════════════════════════════════════════════════
     const bms = this.bullishBMS();
@@ -2330,13 +2330,13 @@ const strategy = {
   evalSell(price) {
     // ══════════════════════════════════════════════════════════════════
     //  ELITE ICT/SMC EXECUTION ENGINE — SELL SETUP
-    //  Gate chain (ALL must pass — no score bypass):
+    //  Gate chain (G1-G5 must pass, G6 is optional quality boost):
     //    G1: Liquidity Sweep  (prior swing high swept + reclaimed below)
     //    G2: Displacement     (≥65% body bearish candle)
     //    G3: MSS/BMS          (market structure shift to downside)
     //    G4: OB or FVG exists (institutional origin left behind)
     //    G5: Return 20–50%    (price pulled back into OB/FVG mean threshold)
-    //    G6: Confirmation     (≥55% body bearish candle at zone)
+    //    G6: Confirmation     (≥55% body bearish candle at zone) — OPTIONAL, +1★
     //  Context gates (session + M5/M1 HTF bias) determine quality only.
     // ══════════════════════════════════════════════════════════════════
     const bms = this.bearishBMS();
@@ -2352,15 +2352,20 @@ const strategy = {
     const inSession = sess !== 'OFF-HOURS';
     const inKZ      = this.inKillZone();
     const htfCtx    = this.bearishHTFContext();
-    const quality   = this.tradeQuality(htfCtx);
 
     const ob  = bms.valid ? bms.ob  : null;
     const fvg = bms.valid ? bms.fvg : null;
 
-    // All 6 gates + session required — no score shortcut
-    const signal = inSession && g1 && g2 && g3 && g4 && g5 && g6;
+    // G1-G5 required for signal. G6 (confirmation candle) is optional —
+    // if price is already in the 20-50% OB/FVG zone, enter immediately.
+    const signal = inSession && g1 && g2 && g3 && g4 && g5;
 
-    // Synthetic score (0–6) for feed logging only
+    // Quality boost: +1 star if G6 confirmation candle is also present
+    const qualityBoost = g6 ? 1 : 0;
+    const baseQuality = this.tradeQuality(htfCtx);
+    const quality = Math.min(3, baseQuality + qualityBoost);
+
+    // Score: gates passed (0–6) for feed logging — G6 no longer a hard blocker
     const score = [g1,g2,g3,g4,g5,g6].filter(Boolean).length;
 
     // HTF shim for UI/feed compatibility
@@ -3670,9 +3675,8 @@ function updateThreePhaseTrail(pos, currentPrice) {
   if(!CFG.TRAIL_ENABLED) return null;
   const isBuy = pos.dir === 'UP';
   const totalMove = Math.abs(pos.tpPrice - pos.entry);
+  const slDist = Math.abs(pos.entry - pos.slPrice); // original SL distance
   // Directional progress: positive = toward TP, negative = toward SL.
-  // Using Math.abs here was the bug — an adverse spike counted as "progress"
-  // toward TP, triggering BE lock and recording a full SL hit as $0 (BE).
   const currentMove = isBuy
     ? currentPrice - pos.entry          // positive when price rose (toward TP for BUY)
     : pos.entry - currentPrice;         // positive when price fell (toward TP for SELL)
@@ -3681,8 +3685,13 @@ function updateThreePhaseTrail(pos, currentPrice) {
   let phase = pos.trailPhase || 0;
   let trailInfo = '';
 
-  // ── Evaluate highest phase first so a fast-moving price jumps directly
-  //    to the correct phase in a single tick instead of needing 3 ticks. ──
+  // ── BE LOCK DEBOUNCE: require price to sustain at trigger level ──
+  // Prevents false BE locks from single-tick spikes that immediately retrace.
+  // pos._beLockTicks tracks consecutive ticks at/above the trigger threshold.
+  if(!pos._beLockTicks) pos._beLockTicks = 0;
+  if(!pos._beLockTriggered) pos._beLockTriggered = false;
+
+  // ── Evaluate highest phase first so a fast-moving price jumps directly ──
 
   // Phase 3: 60% runner (check first — highest priority)
   if(pctToTP >= CFG.TRAIL_PHASE_3 && phase < 3) {
@@ -3700,11 +3709,22 @@ function updateThreePhaseTrail(pos, currentPrice) {
     phase = 2;
     trailInfo = `PROT @ ${CFG.TRAIL_PHASE_2}% — 40% trail → ${newSL.toFixed(2)}`;
   }
-  // Phase 1: Break-even lock (lowest — only if higher phases not yet reached)
+  // Phase 1: Break-even lock with debounce and proportional distance
   else if(pctToTP >= CFG.TRAIL_PHASE_1 && phase < 1) {
-    newSL = isBuy ? pos.entry + CFG.TRAIL_DIST : pos.entry - CFG.TRAIL_DIST;
-    phase = 1;
-    trailInfo = `BE LOCK @ ${CFG.TRAIL_PHASE_1}% — SL → ${newSL.toFixed(2)}`;
+    // Debounce: require 2 consecutive ticks at/above trigger before activating
+    pos._beLockTicks++;
+    if(pos._beLockTicks >= 2 || pos._beLockTriggered) {
+      pos._beLockTriggered = true;
+      // BE lock distance: proportional to total move (min 15%) or TRAIL_DIST, whichever is larger
+      // This gives more breathing room for volatile pairs like XAUUSD
+      const beDist = Math.max(CFG.TRAIL_DIST, totalMove * 0.15);
+      newSL = isBuy ? pos.entry + beDist : pos.entry - beDist;
+      phase = 1;
+      trailInfo = `BE LOCK @ ${CFG.TRAIL_PHASE_1}% — SL → ${newSL.toFixed(2)} (dist:${beDist.toFixed(1)}pts)`;
+    }
+  } else if(pctToTP < CFG.TRAIL_PHASE_1 && phase < 1) {
+    // Reset debounce counter if price drops below threshold before BE lock activates
+    pos._beLockTicks = 0;
   }
 
   // Continuous trailing for phase 2 & 3 (ratchet — only moves favourably)
@@ -4991,17 +5011,20 @@ const replay = {
         // Advance the high-water only to the price reached so far in the path.
         // For buys:  favorable direction is up  → Math.max keeps water rising.
         // For sells: favorable direction is down → Math.min keeps water falling.
-        // Using Math.max/min against candle.open prevents the trail from
-        // advancing on the adverse leg of the path (e.g. low step for bull bar).
         if (CFG.TRAIL_ENABLED) {
           const trailPrice = isBuy
             ? Math.max(price, candle.open)
             : Math.min(price, candle.open);
           const trail = updateThreePhaseTrail(pos, trailPrice);
-          if (trail && trail.newSL !== pos.slPrice) {
-            pos.slPrice    = trail.newSL;
-            pos.trailPhase = trail.phase;
-            pos.slAmount   = 0;
+          if (trail) {
+            // Always sync display flags regardless of whether SL price changed
+            if(trail.phase >= 1) pos.beTriggered = true;
+            if(trail.phase >= 2) pos.trailActive = true;
+            if(trail.newSL !== pos.slPrice) {
+              pos.slPrice    = trail.newSL;
+              pos.trailPhase = trail.phase;
+              pos.slAmount   = 0;
+            }
           }
         }
 
